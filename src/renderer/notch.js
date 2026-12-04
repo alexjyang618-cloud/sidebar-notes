@@ -259,7 +259,7 @@ window.SNNotch = (function () {
       render();
     }
     T.hover = setTimeout(() => {
-      if (!S.drag && !S.pressing) open({ focus: false });
+      if (!S.drag && !S.pressing) open({ focus: true });
     }, HOVER_MS);
   }
 
@@ -440,11 +440,16 @@ window.SNNotch = (function () {
     return Panel().isLocked() || Panel().isTyping();
   }
 
+  /* Every way of opening puts the cursor in the writing box, ready to type. */
   function open(opts) {
     const o = opts || {};
     if (S.drag) return;
     clearTimeout(T.hover);
     clearTimeout(T.settle);
+    if (o.focus) {
+      setInteractive(true);
+      bridge.focusWindow();
+    }
     if (!S.open) {
       S.open = true;
       S.hot = false;

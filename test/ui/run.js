@@ -68,6 +68,8 @@ async function main() {
     assert.equal(Math.round(open.height), 540);
     assert.equal((await state()).open, true);
     assert.ok((await sn()).interactive.includes(true), 'window takes the mouse over the notch');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'title', 'cursor is ready in the title');
+    assert.ok((await sn()).focused >= 1, 'asks for keyboard focus');
     await shot('03-open');
   });
 

@@ -63,6 +63,7 @@
     panelClosed: (opts) => sn.closed.push(opts),
     flushed: () => { sn.flushed++; },
     ready: () => { sn.ready = (sn.ready || 0) + 1; },
+    focusWindow: () => { sn.focused = (sn.focused || 0) + 1; },
     onEvent: (cb) => { sn.emit = cb; }
   };
 })();

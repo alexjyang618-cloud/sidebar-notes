@@ -435,6 +435,13 @@ function registerIpc() {
     if (fromApp(event) && typeof text === 'string') clipboard.writeText(text.slice(0, Model.MAX_TEXT));
   });
 
+  /* The panel opened (by hover too): take the keyboard so typing goes straight in. */
+  ipcMain.on('win:focus', (event) => {
+    if (!fromApp(event) || win.isFocused()) return;
+    setInteractive(true);
+    win.focus();
+  });
+
   ipcMain.on('panel:opened', (event) => {
     if (fromApp(event)) panelOpen = true;
   });

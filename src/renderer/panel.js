@@ -674,9 +674,10 @@ window.SNPanel = (function () {
     return wrote;
   }
 
+  /* Typed something since opening, with the cursor still in the box. */
   function isTyping() {
     const a = document.activeElement;
-    return (a === el.title || a === el.body) && currentText().trim() !== '';
+    return st.dirty && (a === el.title || a === el.body) && currentText().trim() !== '';
   }
 
   function isLocked() {

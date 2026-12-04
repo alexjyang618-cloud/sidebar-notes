@@ -9,7 +9,7 @@ A small black notch on the edge of your screen. Hover it and it springs open int
 - **Writing first.** The writing box fills almost the whole panel.
   - The first line is the note's bold title and everything below it is the body, as in Apple Notes.
   - Enter starts a new line and Ctrl+Enter (or the white + button) starts a new note.
-  - New notes start with the cursor in the title.
+  - Opening the panel, even by hovering, puts the cursor in the writing box so you can start typing straight away. New notes start in the title. When the panel closes, the keyboard goes back to the app you were using.
 - **Autosave.** There's no Save button; notes save as you type. A dot shows the status: gray when empty, yellow while saving, green once saved.
 - **Past notes.** Notes live in a slim bar under the writing box, showing the count and your latest note.
   - Rest the pointer on the bar for about half a second, or click it, and it slides open. Passing over it on the way somewhere else does nothing.

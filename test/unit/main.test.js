@@ -165,6 +165,14 @@ test('main process: window, click-through, docking, saving, tray', async () => {
   fake.listeners['renderer:ready'](fake.sender());
   assert.equal(fake.calls.focus, 1, 'only once per launch');
 
+  /* Hover-open asks for the keyboard; nothing happens if it already has it. */
+  fake.calls.window.focused = false;
+  fake.listeners['win:focus'](fake.sender());
+  assert.equal(fake.calls.focus, 2);
+  fake.listeners['win:focus'](fake.sender());
+  assert.equal(fake.calls.focus, 2);
+  fake.calls.window.focused = false;
+
   /* Unknown senders are refused. */
   assert.throws(() => fake.handlers.init({ sender: {} }), /Unexpected sender/);
 
@@ -224,14 +232,14 @@ test('main process: window, click-through, docking, saving, tray', async () => {
 
   /* Opening from the tray focuses; closing gives focus back. */
   fake.calls.tray.emit('click');
-  assert.equal(fake.calls.focus, 2);
+  assert.equal(fake.calls.focus, 3);
   assert.deepEqual(fake.calls.sent.at(-1).msg, { type: 'open', focus: true });
   fake.listeners['panel:opened'](fake.sender());
   fake.listeners['panel:closed'](fake.sender(), { blur: true });
   assert.equal(fake.calls.blur, 1);
   /* A tray click right after a close doesn't reopen it. */
   fake.calls.tray.emit('click');
-  assert.equal(fake.calls.focus, 2);
+  assert.equal(fake.calls.focus, 3);
 
   /* Copy goes through the main-process clipboard. */
   fake.listeners.clipboard(fake.sender(), 'copied text');
