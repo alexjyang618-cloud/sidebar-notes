@@ -15,15 +15,15 @@
   }
 
   const notes = [
-    note('n0', 'Q1 goal: ship the notch app before February', now - 4 * 24 * HOUR, true),
-    note('n1', 'Notch should pulse green when a note is saved', now - todayAge(2 * MIN)),
-    note('n2', 'Call Sam about Saturday’s hike — bring the spare headlamp', now - todayAge(48 * MIN)),
-    note('n3', 'Gift idea: framed print of the lake photo from June', now - todayAge(3 * HOUR)),
-    note('n4', 'Groceries: oat milk, limes, basil, coffee filters', yesterday(21)),
-    note('n5', 'Podcast idea — 10-minute episodes, one tool per week', yesterday(13.5)),
-    note('n6', 'Notch bounce: overshoot ~12%, settle by 600 ms', now - 4 * 24 * HOUR),
-    note('n7', 'Try 25-minute deep-work blocks with 5 off', now - 5 * 24 * HOUR),
-    note('n8', 'Remember which edge the notch was docked on', now - 6 * 24 * HOUR)
+    note('n0', 'Q1 goals\nShip the notch app before February, then sketch a phone companion.', now - 4 * 24 * HOUR, true),
+    note('n1', 'Notch feedback\nShould pulse green when a note is saved.', now - todayAge(2 * MIN)),
+    note('n2', 'Call Sam\nSaturday’s hike — bring the spare headlamp and the trail map.', now - todayAge(48 * MIN)),
+    note('n3', 'Gift idea for Mom\nFramed print of the lake photo from June.', now - todayAge(3 * HOUR)),
+    note('n4', 'Groceries\nOat milk, limes, basil, coffee filters', yesterday(21)),
+    note('n5', 'Podcast idea\n10-minute episodes, one tool per week.', yesterday(13.5)),
+    note('n6', 'Notch bounce\nOvershoot about 5%, settle by 600 ms.', now - 4 * 24 * HOUR),
+    note('n7', 'Try 25-minute deep-work blocks', now - 5 * 24 * HOUR),
+    note('n8', 'Remember the docked edge\nThe notch should come back where it was left.', now - 6 * 24 * HOUR)
   ];
 
   const sn = {

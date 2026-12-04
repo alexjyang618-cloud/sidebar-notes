@@ -63,11 +63,28 @@ test('the open panel plus overshoot fits inside the docked strip', () => {
   assert.ok(M.PANEL.h * overshoot + M.PANEL.e < M.depthFor('top'));
 });
 
-test('transitions: spring when opening, ease when closing, none when snapping', () => {
-  const open = M.transitions('open', 'right', M.SPRING_LINEAR);
-  assert.match(open.w, /^width 0\.62s linear\(/);
-  assert.match(open.h, /linear\(.*\) 0\.04s$/);
-  const close = M.transitions('close', 'right', M.SPRING_LINEAR);
-  assert.match(close.w, /cubic-bezier\(\.4, 0, \.2, 1\)/);
-  assert.equal(M.transitions('snap', 'right', '').w, 'width 0s');
+test('transitions: gentle spring to open, liquid spring to drop, ease to close', () => {
+  const springs = { open: M.SPRING_OPEN, liquid: M.SPRING_LIQUID };
+  const open = M.transitions('open', 'right', springs);
+  assert.equal(open.w, 'width 0.62s ' + M.SPRING_OPEN);
+  assert.equal(open.h, 'height 0.62s ' + M.SPRING_OPEN + ' 0.04s');
+  const drop = M.transitions('drop', 'top', springs);
+  assert.equal(drop.h, 'height 0.62s ' + M.SPRING_LIQUID);
+  assert.equal(drop.w, 'width 0.62s ' + M.SPRING_LIQUID + ' 0.04s');
+  assert.match(M.transitions('close', 'right', springs).w, /cubic-bezier\(\.4, 0, \.2, 1\)/);
+  assert.equal(M.transitions('snap', 'right', springs).w, 'width 0s');
+});
+
+/* Peak of a linear() easing, read from its stops. */
+function peak(easing) {
+  return Math.max(...easing.slice(7, -1).split(', ').map((stop) => parseFloat(stop)));
+}
+
+test('springs: opening overshoots about 5%, sections about 1.5%, the blob about 13%', () => {
+  assert.ok(Math.abs(peak(M.SPRING_OPEN) - 1.046) < 0.002);
+  assert.ok(Math.abs(peak(M.SPRING_SECTION) - 1.015) < 0.002);
+  assert.ok(Math.abs(peak(M.SPRING_LIQUID) - 1.126) < 0.002);
+  for (const easing of [M.SPRING_OPEN, M.SPRING_SECTION, M.SPRING_LIQUID]) {
+    assert.match(easing, /^linear\(0, .*, 1\)$/);
+  }
 });

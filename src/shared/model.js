@@ -73,6 +73,37 @@
     return oneLine(query || '').toLowerCase();
   }
 
+  /* The editor's two fields: the first line of a note is its title. */
+  function splitTitle(text) {
+    const s = String(text);
+    const i = s.indexOf('\n');
+    return i < 0 ? { title: s, body: '' } : { title: s.slice(0, i), body: s.slice(i + 1) };
+  }
+
+  function joinTitle(title, body) {
+    return body.length ? title + '\n' + body : title;
+  }
+
+  /*
+   * For lists and previews, like Apple Notes: the first non-empty line is
+   * the title and the rest, on one line, is the body.
+   */
+  function titleBody(text) {
+    const lines = String(text).split(/\r?\n/);
+    const i = lines.findIndex((l) => l.trim());
+    if (i < 0) return { title: '', body: '' };
+    return { title: lines[i].trim(), body: oneLine(lines.slice(i + 1).join(' ')) };
+  }
+
+  /* Body preview; when a search hits deep in the body, start near the match. */
+  function previewFor(body, query) {
+    if (!body) return '';
+    const q = normalizeQuery(query);
+    if (!q) return body;
+    const i = body.toLowerCase().indexOf(q);
+    return i > 24 ? '…' + body.slice(i - 16) : body;
+  }
+
   function sortNotes(notes) {
     return notes.slice().sort((a, b) => (b.updatedAt - a.updatedAt) || (b.createdAt - a.createdAt));
   }
@@ -197,7 +228,7 @@
       lines.push('## ' + s.title, '');
       for (const n of s.notes) {
         const body = n.text.trim().split(/\r?\n/);
-        lines.push('- ' + body[0]);
+        lines.push('- **' + body[0].trim().replace(/([\\*_])/g, '\\$1') + '**');
         for (const extra of body.slice(1)) lines.push('  ' + extra);
         lines.push('  _' + fmtStamp(n.updatedAt) + '_');
       }
@@ -225,6 +256,10 @@
     timeLabel,
     oneLine,
     normalizeQuery,
+    splitTitle,
+    joinTitle,
+    titleBody,
+    previewFor,
     sortNotes,
     filterNotes,
     groupNotes,

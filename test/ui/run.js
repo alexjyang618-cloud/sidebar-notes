@@ -67,62 +67,147 @@ async function main() {
     await shot('03-open');
   });
 
-  await step('typing autosaves a new note', async () => {
-    await page.click('#draft');
-    await page.keyboard.type('Ship the sidebar notes build on Friday');
-    await wait(500);
-    const s = await sn();
-    assert.ok(s.saved.some((n) => n.text === 'Ship the sidebar notes build on Friday'));
-    assert.equal(await page.textContent('#status-text'), 'Saved');
-    const first = await page.locator('.row.current .row-text').textContent();
-    assert.equal(first, 'Ship the sidebar notes build on Friday');
-    assert.match(await page.locator('.row.current .row-meta').textContent(), /writing/);
-    await shot('04-typing-autosaved');
+  const active = () => page.evaluate(() => document.activeElement && document.activeElement.id);
+  const listOpen = () => page.evaluate(() => document.getElementById('panel').classList.contains('list-open'));
+  const box = (sel) => page.locator(sel).boundingBox();
+  const center = async (sel) => { const b = await box(sel); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+
+  await step('the writing box fills the panel; notes are a slim bar', async () => {
+    assert.equal(Math.round((await box('#compose')).height), 392);
+    assert.equal(Math.round((await box('#notes')).height), 64);
+    assert.equal(await listOpen(), false);
+    assert.equal(await page.getAttribute('#title', 'placeholder'), null, 'no placeholder text');
+    assert.match(await page.textContent('#bar-latest'), /^Latest · Notch feedback$/);
   });
 
-  await step('Enter starts a new note; the last one stays saved', async () => {
+  await step('clicking an empty note puts the cursor in the title', async () => {
+    const b = await box('#body');
+    await page.mouse.click(b.x + 100, b.y + 120);
+    assert.equal(await active(), 'title');
+  });
+
+  await step('the first line is a bold title; Enter moves to the next line', async () => {
+    await page.keyboard.type('Weekend plan');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('title')).fontWeight), '700');
+    assert.match(await page.getAttribute('#status-dot', 'class'), /saving/, 'yellow while saving');
     await page.keyboard.press('Enter');
-    assert.equal(await page.inputValue('#draft'), '');
-    await page.keyboard.type('Second idea');
+    assert.equal(await active(), 'body');
+    await page.keyboard.type('Hike Saturday, then dinner at 7');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Bring water');
+    await wait(500);
+    assert.match(await page.getAttribute('#status-dot', 'class'), /\bok\b/, 'green once saved');
+    assert.equal(await page.getAttribute('#status-dot', 'aria-label'), 'Saved');
+    assert.ok((await sn()).saved.some((n) => n.text === 'Weekend plan\nHike Saturday, then dinner at 7\nBring water'));
+    await shot('04-writing-title-and-body');
+  });
+
+  await step('Backspace at the start of the body joins it to the title; Enter splits it again', async () => {
+    await page.evaluate(() => { const b = document.getElementById('body'); b.focus(); b.setSelectionRange(0, 0); });
+    await page.keyboard.press('Backspace');
+    assert.equal(await page.inputValue('#title'), 'Weekend planHike Saturday, then dinner at 7');
+    assert.equal(await page.inputValue('#body'), 'Bring water');
+    assert.equal(await active(), 'title');
+    await page.evaluate(() => document.getElementById('title').setSelectionRange(12, 12));
+    await page.keyboard.press('Enter');
+    assert.equal(await page.inputValue('#title'), 'Weekend plan');
+    assert.equal(await page.inputValue('#body'), 'Hike Saturday, then dinner at 7\nBring water');
+    assert.equal(await active(), 'body');
+  });
+
+  await step('Ctrl+Enter and the + button start a new note with the cursor in the title', async () => {
+    await page.keyboard.press('Control+Enter');
+    assert.equal(await page.inputValue('#title'), '');
+    assert.equal(await page.inputValue('#body'), '');
+    assert.equal(await active(), 'title');
+    await page.keyboard.type('Quick one');
+    await page.click('#new-btn');
+    assert.equal(await page.inputValue('#title'), '');
+    assert.equal(await active(), 'title');
     await wait(450);
     const texts = (await sn()).saved.map((n) => n.text);
-    assert.ok(texts.includes('Ship the sidebar notes build on Friday'));
-    assert.ok(texts.includes('Second idea'));
-    await page.keyboard.press('Enter');
+    assert.ok(texts.includes('Weekend plan\nHike Saturday, then dinner at 7\nBring water'));
+    assert.ok(texts.includes('Quick one'));
   });
 
-  await step('clicking a note reopens it for editing', async () => {
-    await page.locator('.row', { hasText: 'Second idea' }).locator('.row-main').click();
-    assert.equal(await page.inputValue('#draft'), 'Second idea');
-    assert.equal(await page.textContent('#compose-title'), 'Editing note');
-    await page.keyboard.type(', with a twist');
-    await wait(450);
-    assert.ok((await sn()).saved.some((n) => n.text === 'Second idea, with a twist'));
-    await page.keyboard.press('Enter');
-  });
-
-  await step('search filters and highlights', async () => {
+  await step('Ctrl+F no longer jumps to search', async () => {
     await page.keyboard.press('Control+f');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'query');
+    assert.notEqual(await active(), 'query');
+  });
+
+  await step('passing over the notes bar does not open it', async () => {
+    const bar = await center('#notes-bar');
+    const write = await center('#editor');
+    await page.mouse.move(bar.x, bar.y, { steps: 3 });
+    await wait(250);
+    await page.mouse.move(write.x, write.y, { steps: 3 });
+    await wait(600);
+    assert.equal(await listOpen(), false);
+  });
+
+  await step('resting on the notes bar opens the list; the box shrinks to one line', async () => {
+    const bar = await center('#notes-bar');
+    await page.mouse.move(bar.x, bar.y, { steps: 3 });
+    await wait(300);
+    assert.equal(await listOpen(), false, 'still waiting');
+    assert.equal(await page.evaluate(() => document.getElementById('notes').classList.contains('is-hot')), true);
+    await wait(400);
+    assert.equal(await listOpen(), true);
+    await wait(600);
+    assert.equal(Math.round((await box('#compose')).height), 56);
+    assert.equal(Math.round((await box('#notes')).height), 400);
+    await shot('05-list-open');
+  });
+
+  await step('rows show a bold title, then the time and a preview of the rest', async () => {
+    const row = page.locator('.row', { hasText: 'Groceries' });
+    assert.equal(await row.locator('.row-title').textContent(), 'Groceries');
+    assert.equal(await row.locator('.row-preview').textContent(), 'Oat milk, limes, basil, coffee filters');
+    assert.equal(await row.locator('.row-title').evaluate((n) => getComputedStyle(n).fontWeight), '700');
+    const bare = page.locator('.row', { hasText: 'Try 25-minute' });
+    assert.equal(await bare.locator('.row-preview').textContent(), 'No additional text');
+  });
+
+  await step('the bottom row keeps an open list open; leaving closes it', async () => {
+    const q = await center('#query');
+    await page.mouse.move(q.x, q.y, { steps: 3 });
+    await wait(600);
+    assert.equal(await listOpen(), true);
+    const c = await center('#compose-compact');
+    await page.mouse.move(c.x, c.y, { steps: 3 });
+    await wait(600);
+    assert.equal(await listOpen(), false);
+  });
+
+  await step('search opens the list and highlights matches in titles and previews', async () => {
+    await page.click('#query');
+    assert.equal(await listOpen(), false, 'clicking search alone does not open it');
     await page.keyboard.type('notch');
+    assert.equal(await listOpen(), true);
     assert.equal(await page.textContent('#list-count'), '4');
     assert.equal(await page.textContent('#list-title'), 'Results');
-    assert.equal(await page.locator('.row-text mark').count(), 4);
-    assert.equal(await page.isVisible('#compose'), false);
-    await shot('05-search');
+    assert.ok(await page.locator('.row-title mark').count() >= 2);
+    assert.ok(await page.locator('.row-preview mark').count() >= 2);
+    await wait(500);
+    await shot('06-search');
     await page.keyboard.press('Escape');
     assert.equal(await page.inputValue('#query'), '');
+    assert.equal(await listOpen(), false);
     assert.equal((await state()).open, true, 'Escape in search only clears it');
   });
 
   await step('delete shows Undo, and Undo restores the note', async () => {
+    await page.click('#notes-bar');
+    assert.equal(await listOpen(), true, 'clicking the bar opens it at once');
+    await wait(500);
     const row = page.locator('.row', { hasText: 'Call Sam' });
     await row.hover();
     await row.locator('button[data-act="del"]').click();
     assert.equal(await page.locator('.row', { hasText: 'Call Sam' }).count(), 0);
     assert.equal(await page.isVisible('#toast'), true);
-    await wait(400);
-    await shot('06-delete-undo');
+    assert.match(await page.textContent('#toast-text'), /Deleted “Call Sam”/);
+    await wait(300);
+    await shot('07-delete-undo');
     await page.click('#undo-btn');
     assert.equal(await page.locator('.row', { hasText: 'Call Sam' }).count(), 1);
     await wait(450);
@@ -130,27 +215,47 @@ async function main() {
   });
 
   await step('pin moves a note to Pinned; copy uses the clipboard', async () => {
-    const row = page.locator('.row', { hasText: 'Gift idea' });
+    const row = page.locator('.row', { hasText: 'Gift idea for Mom' });
     await row.hover();
     await row.locator('button[data-act="pin"]').click();
-    const pinnedTexts = await page.evaluate(() => {
-      const labels = Array.from(document.querySelectorAll('.group-label'));
-      const out = [];
-      let node = labels[0].nextElementSibling;
+    const first = await page.evaluate(() => {
+      const label = document.querySelector('.group-label');
+      const titles = [];
+      let node = label.nextElementSibling;
       while (node && node.classList.contains('row')) {
-        out.push(node.querySelector('.row-text').textContent);
+        titles.push(node.querySelector('.row-title').textContent);
         node = node.nextElementSibling;
       }
-      return { first: labels[0].textContent, out };
+      return { label: label.textContent, titles };
     });
-    assert.equal(pinnedTexts.first, 'Pinned');
-    assert.ok(pinnedTexts.out.some((t) => t.startsWith('Gift idea')));
-    const again = page.locator('.row', { hasText: 'Gift idea' });
+    assert.equal(first.label, 'Pinned');
+    assert.ok(first.titles.includes('Gift idea for Mom'));
+    const again = page.locator('.row', { hasText: 'Gift idea for Mom' });
     await again.hover();
     await again.locator('button[data-act="copy"]').click();
-    assert.ok((await sn()).copied[0].startsWith('Gift idea'));
+    assert.ok((await sn()).copied[0].startsWith('Gift idea for Mom\n'));
     assert.equal(await page.textContent('#toast-text'), 'Copied to clipboard');
-    await shot('07-pinned-copied');
+  });
+
+  await step('clicking a note opens it in the big box for editing', async () => {
+    await page.locator('.row', { hasText: 'Podcast idea' }).locator('.row-main').click();
+    assert.equal(await page.inputValue('#title'), 'Podcast idea');
+    assert.equal(await page.inputValue('#body'), '10-minute episodes, one tool per week.');
+    assert.equal(await page.textContent('#compose-title'), 'Editing note');
+    assert.equal(await listOpen(), false);
+    assert.equal(await active(), 'body');
+    await page.keyboard.type(' Start in January.');
+    await wait(600);
+    assert.ok((await sn()).saved.some((n) => n.text === 'Podcast idea\n10-minute episodes, one tool per week. Start in January.'));
+    await shot('08-editing');
+  });
+
+  await step('typing keeps the panel open when the pointer leaves', async () => {
+    const b = await notchBox();
+    await page.mouse.move(b.x + 40, b.y + 40);
+    await page.mouse.move(300, 300);
+    await wait(400);
+    assert.equal((await state()).open, true);
   });
 
   await step('the lock keeps it open; moving away closes it otherwise', async () => {
@@ -224,7 +329,7 @@ async function main() {
     await page.evaluate(() => window.__sn.emit({ type: 'open', focus: true }));
     await wait(900);
     assert.equal((await state()).open, true);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'draft');
+    assert.ok(['title', 'body'].includes(await page.evaluate(() => document.activeElement.id)));
     await shot('13-open-from-top');
     await page.keyboard.press('Escape');
     await wait(400);

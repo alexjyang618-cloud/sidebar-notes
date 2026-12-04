@@ -93,10 +93,39 @@ test('export to Markdown and plain text', () => {
   const notes = [note('a', 'Line one\nLine two', HOUR), note('p', 'Pinned idea', DAY, { pinned: true })];
   const md = Model.toMarkdown(notes, NOW);
   assert.match(md, /^# Sidebar Notes/);
-  assert.match(md, /## Pinned\n\n- Pinned idea/);
-  assert.match(md, /- Line one\n  Line two\n  _/);
+  assert.match(md, /## Pinned\n\n- \*\*Pinned idea\*\*/);
+  assert.match(md, /- \*\*Line one\*\*\n  Line two\n  _/);
   assert.match(md, /2 notes/);
   const txt = Model.toPlainText(notes, NOW);
   assert.match(txt, /== Pinned ==/);
   assert.match(txt, /Line one\nLine two/);
+});
+
+test('first line is the title, the rest is the body (like Apple Notes)', () => {
+  assert.deepEqual(Model.splitTitle('Groceries\nOat milk\nLimes'), { title: 'Groceries', body: 'Oat milk\nLimes' });
+  assert.deepEqual(Model.splitTitle('Just a title'), { title: 'Just a title', body: '' });
+  assert.equal(Model.joinTitle('Title', ''), 'Title');
+  assert.equal(Model.joinTitle('Title', 'Body'), 'Title\nBody');
+  assert.equal(Model.joinTitle('', 'Body only'), '\nBody only');
+  /* Round trip, including an empty line right after the title. */
+  for (const text of ['A\nB\nC', 'A', 'A\n\nB', '\nB']) {
+    const p = Model.splitTitle(text);
+    assert.equal(Model.joinTitle(p.title, p.body), text);
+  }
+  /* Lists use the first non-empty line as the title. */
+  assert.deepEqual(Model.titleBody('\n  Groceries  \nOat milk,\n\nlimes'), { title: 'Groceries', body: 'Oat milk, limes' });
+  assert.deepEqual(Model.titleBody('   '), { title: '', body: '' });
+});
+
+test('preview starts near a search match deep in the body', () => {
+  const body = 'one two three four five six seven eight nine ten eleven notch twelve';
+  assert.equal(Model.previewFor(body, ''), body);
+  assert.match(Model.previewFor(body, 'notch'), /^….*notch twelve$/);
+  assert.equal(Model.previewFor('notch early', 'notch'), 'notch early');
+  assert.equal(Model.previewFor('', 'x'), '');
+});
+
+test('markdown export escapes characters in bold titles', () => {
+  const md = Model.toMarkdown([note('a', 'Use *stars* and _lines_\nbody', MIN)], NOW);
+  assert.match(md, /- \*\*Use \\\*stars\\\* and \\_lines\\_\*\*/);
 });

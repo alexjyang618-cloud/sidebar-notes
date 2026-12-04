@@ -9,9 +9,14 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  /* Damped spring, about 13% overshoot, rests by 600 ms. */
-  const SPRING_LINEAR = 'linear(0, 0.026 2%, 0.096 5%, 0.194 8%, 0.311 10%, 0.435 12%, 0.559 15%, 0.676 18%, 0.782 20%, 0.875 22%, 0.953 25%, 1.014 28%, 1.061 30%, 1.094 32%, 1.115 35%, 1.125 38%, 1.126 40%, 1.121 42%, 1.111 45%, 1.097 48%, 1.082 50%, 1.066 52%, 1.051 55%, 1.036 57%, 1.023 60%, 1.012 62%, 1.003 65%, 0.996 68%, 0.991 70%, 0.987 72%, 0.985 75%, 0.984 78%, 0.984 80%, 0.985 82%, 0.987 85%, 0.988 88%, 0.990 90%, 0.992 92%, 0.994 95%, 0.996 98%, 1)';
-  const SPRING_FALLBACK = 'cubic-bezier(.34, 1.56, .64, 1)';
+  /* Liquid spring for picking up and dropping the notch: about 13% overshoot. */
+  const SPRING_LIQUID = 'linear(0, 0.026 2%, 0.096 5%, 0.194 8%, 0.311 10%, 0.435 12%, 0.559 15%, 0.676 18%, 0.782 20%, 0.875 22%, 0.953 25%, 1.014 28%, 1.061 30%, 1.094 32%, 1.115 35%, 1.125 38%, 1.126 40%, 1.121 42%, 1.111 45%, 1.097 48%, 1.082 50%, 1.066 52%, 1.051 55%, 1.036 57%, 1.023 60%, 1.012 62%, 1.003 65%, 0.996 68%, 0.991 70%, 0.987 72%, 0.985 75%, 0.984 78%, 0.984 80%, 0.985 82%, 0.987 85%, 0.988 88%, 0.990 90%, 0.992 92%, 0.994 95%, 0.996 98%, 1)';
+  /* Opening the panel: about 5% overshoot, then eases in without dipping. */
+  const SPRING_OPEN = 'linear(0, 0.016 2%, 0.060 5%, 0.123 8%, 0.198 10%, 0.282 12%, 0.368 15%, 0.454 18%, 0.537 20%, 0.616 22%, 0.688 25%, 0.753 28%, 0.811 30%, 0.861 32%, 0.904 35%, 0.940 38%, 0.969 40%, 0.993 42%, 1.011 45%, 1.025 48%, 1.035 50%, 1.041 52%, 1.045 55%, 1.046 57%, 1.046 60%, 1.044 62%, 1.041 65%, 1.038 68%, 1.034 70%, 1.030 72%, 1.026 75%, 1.022 78%, 1.019 80%, 1.015 82%, 1.012 85%, 1.009 88%, 1.007 90%, 1.005 92%, 1.003 95%, 1.002 98%, 1)';
+  /* Switching between the writing box and the notes list: about 1.5%. */
+  const SPRING_SECTION = 'linear(0, 0.024 2%, 0.085 5%, 0.169 8%, 0.265 10%, 0.364 12%, 0.461 15%, 0.552 18%, 0.635 20%, 0.709 22%, 0.773 25%, 0.827 28%, 0.873 30%, 0.910 32%, 0.939 35%, 0.962 38%, 0.980 40%, 0.993 42%, 1.002 45%, 1.008 48%, 1.012 50%, 1.014 52%, 1.015 55%, 1.015 57%, 1.014 60%, 1.013 62%, 1.012 65%, 1.010 68%, 1.009 70%, 1.007 72%, 1.006 75%, 1.005 78%, 1.004 80%, 1.003 82%, 1.002 85%, 1.002 88%, 1.001 90%, 1.001 92%, 1.000 95%, 1.000 98%, 1)';
+  const SPRING_LIQUID_FALLBACK = 'cubic-bezier(.34, 1.56, .64, 1)';
+  const SPRING_OPEN_FALLBACK = 'cubic-bezier(.3, 1.25, .5, 1)';
   const EASE_CLOSE = 'cubic-bezier(.4, 0, .2, 1)';
   const OPEN_S = 0.62;
   const CLOSE_S = 0.28;
@@ -98,18 +103,21 @@
   }
 
   /*
-   * Transition timings. "open" and "drop" use the spring, with the length
-   * along the edge trailing the depth by 40 ms so it stretches like liquid.
+   * Transition timings. "open" uses the gentle opening spring and "drop" the
+   * liquid one; either way the length along the edge trails the depth by
+   * 40 ms so it stretches like liquid. `springs` is { open, liquid }.
    */
-  function transitions(kind, edge, spring) {
+  function transitions(kind, edge, springs) {
+    const sp = typeof springs === 'string' ? { open: springs, liquid: springs } : (springs || {});
     if (kind === 'snap') return { x: 'left 0s', y: 'top 0s', w: 'width 0s', h: 'height 0s' };
     if (kind === 'drag') {
-      return { x: 'left .09s ease-out', y: 'top .09s ease-out', w: 'width .45s ' + spring, h: 'height .45s ' + spring };
+      return { x: 'left .09s ease-out', y: 'top .09s ease-out', w: 'width .45s ' + sp.liquid, h: 'height .45s ' + sp.liquid };
     }
     if (kind === 'close') {
       const c = CLOSE_S + 's ' + EASE_CLOSE;
       return { x: 'left ' + c, y: 'top ' + c, w: 'width ' + c, h: 'height ' + c };
     }
+    const spring = kind === 'drop' ? sp.liquid : sp.open;
     const lead = OPEN_S + 's ' + spring;
     const lag = OPEN_S + 's ' + spring + ' ' + LAG_S + 's';
     const xs = isVertical(edge) ? lead : lag;
@@ -142,8 +150,11 @@
   }
 
   return {
-    SPRING_LINEAR,
-    SPRING_FALLBACK,
+    SPRING_LIQUID,
+    SPRING_OPEN,
+    SPRING_SECTION,
+    SPRING_LIQUID_FALLBACK,
+    SPRING_OPEN_FALLBACK,
     BLOB,
     MARGIN,
     EDGES,

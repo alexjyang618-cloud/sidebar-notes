@@ -26,9 +26,12 @@ window.SNNotch = (function () {
   const CATCH_DEPTH = 24;
   const CATCH_LENGTH = 140;
 
-  const spring = window.CSS && CSS.supports && CSS.supports('transition-timing-function', 'linear(0, 1)')
-    ? M.SPRING_LINEAR
-    : M.SPRING_FALLBACK;
+  const linearEasing = !!(window.CSS && CSS.supports && CSS.supports('transition-timing-function', 'linear(0, 1)'));
+  /* Gentle spring for opening; the liquid one for picking up and dropping. */
+  const springs = {
+    open: linearEasing ? M.SPRING_OPEN : M.SPRING_OPEN_FALLBACK,
+    liquid: linearEasing ? M.SPRING_LIQUID : M.SPRING_LIQUID_FALLBACK
+  };
 
   const S = {
     W: 1280,
@@ -112,8 +115,8 @@ window.SNNotch = (function () {
     const g = S.drag
       ? { x: S.px - HALF, y: S.py - HALF, w: M.BLOB, h: M.BLOB, e: 6, radius: '50%' }
       : docked;
-    const kind = S.drag ? (S.phase === 'lift' ? 'open' : 'drag') : S.kind;
-    const t = M.transitions(kind, edge, spring);
+    const kind = S.drag ? (S.phase === 'lift' ? 'drop' : 'drag') : S.kind;
+    const t = M.transitions(kind, edge, springs);
 
     const a = M.anchorFor(edge);
     const stage = el.stage.style;

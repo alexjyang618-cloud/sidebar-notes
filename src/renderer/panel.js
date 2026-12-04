@@ -1,6 +1,8 @@
 /*
- * The open panel: autosaving composer, note list, search, pin, copy,
- * delete with undo, and the keep-open lock. Exposed as window.SNPanel.
+ * The open panel: a large autosaving writing box (first line = bold title),
+ * a notes bar that opens into the full list when you rest on it, search,
+ * pin, copy, delete with undo, and the keep-open lock. Exposed as
+ * window.SNPanel.
  */
 window.SNPanel = (function () {
   'use strict';
@@ -13,6 +15,8 @@ window.SNPanel = (function () {
   const COPIED_MS = 1800;
   const RESUME_MS = 30000;
   const TICK_MS = 30000;
+  const DWELL_MS = 550;
+  const COLLAPSE_MS = 300;
 
   const ICONS = {
     pin: '<path d="M9 4h6l-1 6 3 3H7l3-3-1-6z"/><path d="M12 13v7" fill="none"/>',
@@ -30,13 +34,16 @@ window.SNPanel = (function () {
     query: '',
     toast: null,
     locked: false,
-    save: 'idle'
+    save: 'idle',
+    expanded: false
   };
   const el = {};
   let saveTimer = null;
   let savePromise = null;
   let toastTimer = null;
   let tickTimer = null;
+  let dwellTimer = null;
+  let collapseTimer = null;
   let listFrame = 0;
   let lastClosedAt = 0;
 
@@ -59,38 +66,65 @@ window.SNPanel = (function () {
 
   function init(notes) {
     [
-      'panel', 'compose', 'compose-title', 'status-dot', 'status-text', 'draft', 'new-btn', 'new-slim',
-      'list-title', 'list-count', 'list-count-label', 'list', 'toast', 'toast-icon', 'toast-text',
-      'undo-btn', 'toast-track', 'toast-bar', 'query', 'clear-query', 'kbd', 'lock'
+      'panel', 'compose', 'compose-title', 'status-dot', 'editor', 'title', 'body',
+      'compose-compact', 'compact-title', 'compact-snippet', 'compact-dot',
+      'notes', 'notes-bar', 'bar-count', 'bar-count-label', 'bar-latest',
+      'list-title', 'list-count', 'list-count-label', 'list',
+      'toast', 'toast-icon', 'toast-text', 'undo-btn', 'toast-track', 'toast-bar',
+      'bottom', 'query', 'clear-query', 'new-btn', 'lock'
     ].forEach((id) => { el[id] = $(id); });
 
     st.notes = Model.sanitizeNotes(notes);
 
-    el.draft.addEventListener('input', onDraftInput);
-    el.draft.addEventListener('keydown', onDraftKey);
-    el['new-btn'].addEventListener('click', () => { startNew(); focusDraft(); });
-    el['new-slim'].addEventListener('click', () => { setQuery(''); startNew(); focusDraft(); });
+    el.title.addEventListener('input', onTitleInput);
+    el.title.addEventListener('keydown', onTitleKey);
+    el.title.addEventListener('paste', onTitlePaste);
+    el.body.addEventListener('input', onEdit);
+    el.body.addEventListener('keydown', onBodyKey);
+    el.body.addEventListener('mousedown', onBodyDown);
+    el.editor.addEventListener('mousedown', onEditorDown);
+    el['compose-compact'].addEventListener('click', backToWriting);
+    el['new-btn'].addEventListener('click', newNote);
+    el['notes-bar'].addEventListener('click', expandNow);
+    el['notes-bar'].addEventListener('focus', expandNow);
+    el.notes.addEventListener('mouseenter', onNotesEnter);
+    el.notes.addEventListener('mouseleave', onNotesLeave);
+    el.bottom.addEventListener('mouseenter', onBottomEnter);
+    el.bottom.addEventListener('mouseleave', onBottomLeave);
     el.query.addEventListener('input', () => setQuery(el.query.value));
     el.query.addEventListener('keydown', onQueryKey);
     el['clear-query'].addEventListener('click', () => { setQuery(''); el.query.focus(); });
     el['undo-btn'].addEventListener('click', undo);
     el.lock.addEventListener('click', toggleLock);
     el.list.addEventListener('click', onListClick);
-    document.addEventListener('keydown', onDocKey);
 
     renderAll();
   }
 
   /* ---------- Rendering ---------- */
 
+  function searching() {
+    return !!Model.normalizeQuery(st.query);
+  }
+
+  function isExpanded() {
+    return st.expanded || searching();
+  }
+
   function renderAll() {
-    const searching = !!Model.normalizeQuery(st.query);
-    el.compose.hidden = searching;
-    el['new-slim'].hidden = !searching;
     el['clear-query'].hidden = !st.query;
-    el.kbd.hidden = !!st.query;
+    renderLayout();
     renderStatus();
+    renderBar();
     renderList();
+  }
+
+  function renderLayout() {
+    el.panel.classList.toggle('list-open', isExpanded());
+  }
+
+  function currentText() {
+    return Model.joinTitle(el.title.value, el.body.value);
   }
 
   function renderStatus() {
@@ -101,13 +135,30 @@ window.SNPanel = (function () {
       cls = 'dot err';
     } else if (st.save === 'saving') {
       text = 'Saving…';
+      cls = 'dot saving';
     } else if (st.currentId) {
       text = 'Saved';
       cls = 'dot ok';
     }
-    el['status-text'].textContent = text;
-    el['status-dot'].className = cls;
-    el['compose-title'].textContent = st.editing ? 'Editing note' : 'New note';
+    [el['status-dot'], el['compact-dot']].forEach((dot) => {
+      dot.className = cls;
+      dot.setAttribute('aria-label', text);
+      dot.title = text;
+    });
+    const label = st.editing ? 'Editing note' : 'New note';
+    el['compose-title'].textContent = label;
+    el['compact-title'].textContent = label;
+    el['compact-snippet'].textContent = Model.titleBody(currentText()).title;
+  }
+
+  function renderBar() {
+    const count = st.notes.length;
+    el['bar-count'].textContent = String(count);
+    el['bar-count-label'].textContent = count === 1 ? 'note' : 'notes';
+    const latest = Model.sortNotes(st.notes).find((n) => n.id !== st.currentId && !n.pinned);
+    el['bar-latest'].textContent = latest
+      ? 'Latest · ' + (Model.titleBody(latest.text).title || 'New note')
+      : 'Nothing saved yet';
   }
 
   function scheduleList() {
@@ -115,6 +166,7 @@ window.SNPanel = (function () {
     listFrame = requestAnimationFrame(() => {
       listFrame = 0;
       renderList();
+      renderBar();
     });
   }
 
@@ -124,11 +176,11 @@ window.SNPanel = (function () {
       listFrame = 0;
     }
     const now = Date.now();
-    const searching = !!Model.normalizeQuery(st.query);
+    const isSearch = searching();
     const result = Model.groupNotes(st.notes, st.query, now);
-    el['list-title'].textContent = searching ? 'Results' : 'All notes';
+    el['list-title'].textContent = isSearch ? 'Results' : 'All notes';
     el['list-count'].textContent = String(result.total);
-    el['list-count-label'].textContent = searching
+    el['list-count-label'].textContent = isSearch
       ? (result.total === 1 ? 'match' : 'matches')
       : (result.total === 1 ? 'note' : 'notes');
 
@@ -144,18 +196,26 @@ window.SNPanel = (function () {
     if (!result.total) {
       const empty = document.createElement('div');
       empty.className = 'empty';
-      empty.textContent = searching
-        ? 'Nothing matches that search.'
-        : 'No notes yet. Type an idea above and it saves itself.';
+      empty.textContent = isSearch ? 'Nothing matches that search.' : 'No notes yet.';
       frag.appendChild(empty);
     }
     el.list.replaceChildren(frag);
   }
 
+  function appendSegments(parent, text) {
+    for (const seg of Model.splitMatches(text, st.query)) {
+      const part = document.createElement(seg.hit ? 'mark' : 'span');
+      part.textContent = seg.t;
+      parent.appendChild(part);
+    }
+  }
+
+  /* Like Apple Notes: bold title, then the time and a preview of the rest. */
   function rowFor(note, now, inDateGroup) {
-    const current = note.id === st.currentId;
+    const tb = Model.titleBody(note.text);
+    const title = tb.title || 'New note';
     const row = document.createElement('div');
-    row.className = current ? 'row current' : 'row';
+    row.className = note.id === st.currentId ? 'row current' : 'row';
     row.dataset.id = note.id;
 
     const main = document.createElement('button');
@@ -163,28 +223,27 @@ window.SNPanel = (function () {
     main.className = 'row-main';
     main.dataset.act = 'edit';
     main.title = 'Edit';
-    const shown = Model.oneLine(note.text);
-    main.setAttribute('aria-label', 'Edit note: ' + shown.slice(0, 160));
+    main.setAttribute('aria-label', 'Edit note: ' + title.slice(0, 160));
 
     const line = document.createElement('span');
     line.className = 'row-line';
     if (note.pinned) line.appendChild(icon('pin', 11, true));
-    const text = document.createElement('span');
-    text.className = 'row-text';
-    for (const seg of Model.splitMatches(shown, st.query)) {
-      const part = document.createElement(seg.hit ? 'mark' : 'span');
-      part.textContent = seg.t;
-      text.appendChild(part);
-    }
-    line.appendChild(text);
+    const titleEl = document.createElement('span');
+    titleEl.className = 'row-title';
+    appendSegments(titleEl, title);
+    line.appendChild(titleEl);
 
-    const meta = document.createElement('span');
-    meta.className = 'row-meta';
-    let when = Model.timeLabel(note.updatedAt, now, inDateGroup);
-    if (current) when += st.editing ? ' · editing' : ' · writing';
-    meta.textContent = when;
+    const sub = document.createElement('span');
+    sub.className = 'row-sub';
+    const when = document.createElement('span');
+    when.className = 'row-when';
+    when.textContent = Model.timeLabel(note.updatedAt, now, inDateGroup);
+    const preview = document.createElement('span');
+    preview.className = 'row-preview';
+    appendSegments(preview, Model.previewFor(tb.body, st.query) || 'No additional text');
+    sub.append(when, preview);
 
-    main.append(line, meta);
+    main.append(line, sub);
 
     const actions = document.createElement('div');
     actions.className = 'row-actions';
@@ -234,10 +293,23 @@ window.SNPanel = (function () {
     return savePromise;
   }
 
-  /* ---------- Composer ---------- */
+  /* ---------- Writing: title and body ---------- */
 
-  function onDraftInput() {
-    const r = Model.applyDraft(st.notes, st.currentId, el.draft.value, st.editing, Date.now());
+  function setCaret(field, pos) {
+    field.focus();
+    const p = pos < 0 ? field.value.length : Math.min(pos, field.value.length);
+    field.setSelectionRange(p, p);
+  }
+
+  /* Puts the cursor in the title for an empty note, else at the end of the text. */
+  function focusEditor() {
+    if (!el.title.value && !el.body.value) setCaret(el.title, 0);
+    else if (el.body.value) setCaret(el.body, -1);
+    else setCaret(el.title, -1);
+  }
+
+  function onEdit() {
+    const r = Model.applyDraft(st.notes, st.currentId, currentText(), st.editing, Date.now());
     st.notes = r.notes;
     if (!r.currentId) st.editing = false;
     st.currentId = r.currentId;
@@ -246,39 +318,139 @@ window.SNPanel = (function () {
     scheduleList();
   }
 
-  function onDraftKey(e) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-      e.preventDefault();
-      if (el.draft.value.trim()) startNew();
+  /* A line break can only reach the title by drag-and-drop; move it to the body. */
+  function onTitleInput() {
+    const v = el.title.value;
+    const i = v.indexOf('\n');
+    if (i >= 0) {
+      const rest = v.slice(i + 1);
+      el.title.value = v.slice(0, i);
+      el.body.value = el.body.value.length ? rest + '\n' + el.body.value : rest;
     }
+    onEdit();
+  }
+
+  function newNoteKey(e) {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.isComposing) return false;
+    e.preventDefault();
+    if (currentText().trim()) newNote();
+    return true;
+  }
+
+  function onTitleKey(e) {
+    if (newNoteKey(e)) return;
+    const t = el.title;
+    if (e.key === 'Enter' && !e.isComposing) {
+      /* Enter ends the title: anything after the cursor moves down into the body. */
+      e.preventDefault();
+      const after = t.value.slice(t.selectionEnd);
+      t.value = t.value.slice(0, t.selectionStart);
+      el.body.value = el.body.value.length ? after + '\n' + el.body.value : after;
+      onEdit();
+      setCaret(el.body, 0);
+    } else if (e.key === 'ArrowDown' && !e.shiftKey && t.selectionStart === t.selectionEnd) {
+      if (t.selectionStart === t.value.length) {
+        e.preventDefault();
+        setCaret(el.body, 0);
+        return;
+      }
+      /* On the title's last line the browser jumps to the end; go on into the body. */
+      const before = t.selectionStart;
+      setTimeout(() => {
+        if (document.activeElement === t && t.selectionStart === t.value.length && before !== t.value.length) {
+          setCaret(el.body, 0);
+        }
+      }, 0);
+    }
+  }
+
+  function onBodyKey(e) {
+    if (newNoteKey(e)) return;
+    const b = el.body;
+    if (e.key === 'Backspace' && b.selectionStart === 0 && b.selectionEnd === 0) {
+      /* Backspace at the very start joins the first line back onto the title. */
+      e.preventDefault();
+      const nl = b.value.indexOf('\n');
+      const first = nl < 0 ? b.value : b.value.slice(0, nl);
+      const rest = nl < 0 ? '' : b.value.slice(nl + 1);
+      const join = el.title.value.length;
+      el.title.value += first;
+      b.value = rest;
+      onEdit();
+      setCaret(el.title, join);
+    } else if (e.key === 'ArrowUp' && !e.shiftKey && b.selectionStart === b.selectionEnd) {
+      if (b.selectionStart === 0) {
+        e.preventDefault();
+        setCaret(el.title, -1);
+        return;
+      }
+      /* On the first line the browser jumps to the start; go on up into the title. */
+      setTimeout(() => {
+        if (document.activeElement === b && b.selectionStart === 0 && b.selectionEnd === 0) setCaret(el.title, -1);
+      }, 0);
+    }
+  }
+
+  function onTitlePaste(e) {
+    const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+    if (!/[\r\n]/.test(text)) return;
+    e.preventDefault();
+    const t = el.title;
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    const rest = lines.slice(1).join('\n');
+    const tail = rest + t.value.slice(t.selectionEnd);
+    t.value = t.value.slice(0, t.selectionStart) + lines[0];
+    el.body.value = el.body.value.length ? tail + '\n' + el.body.value : tail;
+    onEdit();
+    setCaret(el.body, rest.length);
+  }
+
+  /* Clicking anywhere in an empty note starts in the title. */
+  function onBodyDown(e) {
+    if (!el.title.value && !el.body.value) {
+      e.preventDefault();
+      setCaret(el.title, 0);
+    }
+  }
+
+  function onEditorDown(e) {
+    if (e.target !== el.editor) return;
+    e.preventDefault();
+    focusEditor();
   }
 
   function startNew() {
     st.currentId = null;
     st.editing = false;
-    el.draft.value = '';
+    el.title.value = '';
+    el.body.value = '';
     renderAll();
   }
 
-  function focusDraft() {
-    el.draft.focus();
-    const end = el.draft.value.length;
-    el.draft.setSelectionRange(end, end);
+  function newNote() {
+    st.query = '';
+    el.query.value = '';
+    st.expanded = false;
+    startNew();
+    setCaret(el.title, 0);
   }
 
   function edit(id) {
     const note = st.notes.find((n) => n.id === id);
     if (!note) return;
+    const parts = Model.splitTitle(note.text);
     st.currentId = id;
     st.editing = true;
-    el.draft.value = note.text;
+    el.title.value = parts.title;
+    el.body.value = parts.body;
     st.query = '';
     el.query.value = '';
+    collapse();
     renderAll();
-    focusDraft();
+    focusEditor();
   }
 
-  /* Adds a note dropped onto the notch. */
+  /* Adds a note dropped onto the notch; its first line becomes the title. */
   function addNote(text) {
     const clean = String(text || '').trim();
     if (!clean) return null;
@@ -286,7 +458,69 @@ window.SNPanel = (function () {
     st.notes = [note].concat(st.notes);
     scheduleSave();
     renderList();
+    renderBar();
     return note;
+  }
+
+  /* ---------- Opening and closing the notes list ---------- */
+
+  function expandNow() {
+    clearTimeout(dwellTimer);
+    clearTimeout(collapseTimer);
+    el.notes.classList.remove('is-hot');
+    if (!st.expanded) {
+      st.expanded = true;
+      renderLayout();
+    }
+  }
+
+  function collapse() {
+    clearTimeout(dwellTimer);
+    clearTimeout(collapseTimer);
+    el.notes.classList.remove('is-hot');
+    if (st.expanded) {
+      st.expanded = false;
+      renderLayout();
+    }
+  }
+
+  function scheduleCollapse() {
+    clearTimeout(collapseTimer);
+    collapseTimer = setTimeout(() => {
+      if (!el.notes.contains(document.activeElement)) collapse();
+    }, COLLAPSE_MS);
+  }
+
+  /* Opening takes intent: rest on the bar for a moment, or click it. */
+  function onNotesEnter() {
+    clearTimeout(collapseTimer);
+    if (isExpanded()) return;
+    el.notes.classList.add('is-hot');
+    clearTimeout(dwellTimer);
+    dwellTimer = setTimeout(expandNow, DWELL_MS);
+  }
+
+  function onNotesLeave() {
+    clearTimeout(dwellTimer);
+    el.notes.classList.remove('is-hot');
+    if (st.expanded) scheduleCollapse();
+  }
+
+  /* The bottom row never opens the list; it only keeps an open list open. */
+  function onBottomEnter() {
+    if (st.expanded) clearTimeout(collapseTimer);
+  }
+
+  function onBottomLeave() {
+    if (st.expanded) scheduleCollapse();
+  }
+
+  function backToWriting() {
+    st.query = '';
+    el.query.value = '';
+    collapse();
+    renderAll();
+    focusEditor();
   }
 
   /* ---------- Search ---------- */
@@ -326,6 +560,7 @@ window.SNPanel = (function () {
     st.notes = st.notes.map((n) => (n.id === id ? Object.assign({}, n, { pinned: !n.pinned }) : n));
     scheduleSave();
     renderList();
+    renderBar();
   }
 
   function copy(id) {
@@ -343,7 +578,8 @@ window.SNPanel = (function () {
     if (st.currentId === id) {
       st.currentId = null;
       st.editing = false;
-      el.draft.value = '';
+      el.title.value = '';
+      el.body.value = '';
     }
     scheduleSave();
     renderAll();
@@ -359,6 +595,7 @@ window.SNPanel = (function () {
     hideToast();
     scheduleSave();
     renderList();
+    renderBar();
   }
 
   function showToast(toast) {
@@ -368,7 +605,7 @@ window.SNPanel = (function () {
     el['toast-icon'].className = deleted ? 'toast-icon red' : 'toast-icon green';
     el['toast-icon'].replaceChildren(icon(deleted ? 'trash' : 'check', 16, false));
     el['toast-text'].textContent = deleted
-      ? 'Deleted “' + Model.oneLine(toast.note.text) + '”'
+      ? 'Deleted “' + (Model.titleBody(toast.note.text).title || 'note') + '”'
       : 'Copied to clipboard';
     el['undo-btn'].hidden = !deleted;
     el['toast-track'].hidden = !deleted;
@@ -390,25 +627,12 @@ window.SNPanel = (function () {
     el.toast.hidden = true;
   }
 
-  /* ---------- Lock and keyboard ---------- */
+  /* ---------- Lock ---------- */
 
   function toggleLock() {
     st.locked = !st.locked;
     el.lock.setAttribute('aria-pressed', st.locked ? 'true' : 'false');
     el.lock.title = st.locked ? 'Kept open — click to allow closing' : 'Keep open';
-  }
-
-  function onDocKey(e) {
-    if (!isOpen()) return;
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'F')) {
-      e.preventDefault();
-      el.query.focus();
-      el.query.select();
-    }
-  }
-
-  function isOpen() {
-    return el.panel && el.panel.getAttribute('aria-hidden') === 'false';
   }
 
   /* ---------- Hooks used by the notch ---------- */
@@ -418,15 +642,19 @@ window.SNPanel = (function () {
     if (Date.now() - lastClosedAt > RESUME_MS) {
       st.currentId = null;
       st.editing = false;
-      el.draft.value = '';
+      el.title.value = '';
+      el.body.value = '';
     }
     st.dirty = false;
+    st.expanded = false;
+    st.query = '';
+    el.query.value = '';
     renderAll();
     clearInterval(tickTimer);
     tickTimer = setInterval(() => {
       if (!el.list.contains(document.activeElement)) renderList();
     }, TICK_MS);
-    if (opts && opts.focus) focusDraft();
+    if (opts && opts.focus) focusEditor();
   }
 
   /* Returns true when a note was written while the panel was open. */
@@ -434,6 +662,9 @@ window.SNPanel = (function () {
     el.panel.setAttribute('aria-hidden', 'true');
     lastClosedAt = Date.now();
     clearInterval(tickTimer);
+    clearTimeout(dwellTimer);
+    clearTimeout(collapseTimer);
+    el.notes.classList.remove('is-hot');
     hideToast();
     const active = document.activeElement;
     if (active && el.panel.contains(active)) active.blur();
@@ -444,7 +675,8 @@ window.SNPanel = (function () {
   }
 
   function isTyping() {
-    return document.activeElement === el.draft && el.draft.value.trim() !== '';
+    const a = document.activeElement;
+    return (a === el.title || a === el.body) && currentText().trim() !== '';
   }
 
   function isLocked() {
@@ -476,7 +708,7 @@ window.SNPanel = (function () {
     isTyping,
     isLocked,
     handleEscape,
-    focusDraft,
+    focusDraft: focusEditor,
     addNote,
     flush: flushNow,
     count
