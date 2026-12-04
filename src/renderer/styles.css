@@ -179,7 +179,7 @@ body.is-drag .ring, body.is-drag .ghost { display: block; }
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transition: opacity .22s ease .2s, visibility 0s;
+  transition: opacity .18s ease .12s, visibility 0s;
 }
 
 .card { background: var(--card); border-radius: 22px; }

@@ -66,8 +66,8 @@ test('the open panel plus overshoot fits inside the docked strip', () => {
 test('transitions: gentle spring to open, liquid spring to drop, ease to close', () => {
   const springs = { open: M.SPRING_OPEN, liquid: M.SPRING_LIQUID };
   const open = M.transitions('open', 'right', springs);
-  assert.equal(open.w, 'width 0.62s ' + M.SPRING_OPEN);
-  assert.equal(open.h, 'height 0.62s ' + M.SPRING_OPEN + ' 0.04s');
+  assert.equal(open.w, 'width 0.48s ' + M.SPRING_OPEN);
+  assert.equal(open.h, 'height 0.48s ' + M.SPRING_OPEN + ' 0.04s');
   const drop = M.transitions('drop', 'top', springs);
   assert.equal(drop.h, 'height 0.62s ' + M.SPRING_LIQUID);
   assert.equal(drop.w, 'width 0.62s ' + M.SPRING_LIQUID + ' 0.04s');
@@ -79,6 +79,25 @@ test('transitions: gentle spring to open, liquid spring to drop, ease to close',
 function peak(easing) {
   return Math.max(...easing.slice(7, -1).split(', ').map((stop) => parseFloat(stop)));
 }
+
+/* Value of a linear() easing at a given fraction of its duration. */
+function at(easing, frac) {
+  const stops = easing.slice(7, -1).split(', ').map((stop, i, all) => {
+    const [v, p] = stop.split(' ');
+    return { v: parseFloat(v), p: p ? parseFloat(p) / 100 : i / (all.length - 1) };
+  });
+  const j = stops.findIndex((s) => s.p >= frac);
+  if (j <= 0) return stops[0].v;
+  const a = stops[j - 1];
+  const b = stops[j];
+  return a.v + (b.v - a.v) * (frac - a.p) / (b.p - a.p);
+}
+
+test('opening is as quick as before: about 80% open 120 ms in', () => {
+  const t = M.transitions('open', 'right', { open: M.SPRING_OPEN, liquid: M.SPRING_LIQUID });
+  const seconds = parseFloat(t.w.split(' ')[1]);
+  assert.ok(Math.abs(at(M.SPRING_OPEN, 0.12 / seconds) - 0.8) < 0.02);
+});
 
 test('springs: opening overshoots about 5%, sections about 1.5%, the blob about 13%', () => {
   assert.ok(Math.abs(peak(M.SPRING_OPEN) - 1.046) < 0.002);

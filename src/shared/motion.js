@@ -11,14 +11,16 @@
 
   /* Liquid spring for picking up and dropping the notch: about 13% overshoot. */
   const SPRING_LIQUID = 'linear(0, 0.026 2%, 0.096 5%, 0.194 8%, 0.311 10%, 0.435 12%, 0.559 15%, 0.676 18%, 0.782 20%, 0.875 22%, 0.953 25%, 1.014 28%, 1.061 30%, 1.094 32%, 1.115 35%, 1.125 38%, 1.126 40%, 1.121 42%, 1.111 45%, 1.097 48%, 1.082 50%, 1.066 52%, 1.051 55%, 1.036 57%, 1.023 60%, 1.012 62%, 1.003 65%, 0.996 68%, 0.991 70%, 0.987 72%, 0.985 75%, 0.984 78%, 0.984 80%, 0.985 82%, 0.987 85%, 0.988 88%, 0.990 90%, 0.992 92%, 0.994 95%, 0.996 98%, 1)';
-  /* Opening the panel: about 5% overshoot, then eases in without dipping. */
-  const SPRING_OPEN = 'linear(0, 0.016 2%, 0.060 5%, 0.123 8%, 0.198 10%, 0.282 12%, 0.368 15%, 0.454 18%, 0.537 20%, 0.616 22%, 0.688 25%, 0.753 28%, 0.811 30%, 0.861 32%, 0.904 35%, 0.940 38%, 0.969 40%, 0.993 42%, 1.011 45%, 1.025 48%, 1.035 50%, 1.041 52%, 1.045 55%, 1.046 57%, 1.046 60%, 1.044 62%, 1.041 65%, 1.038 68%, 1.034 70%, 1.030 72%, 1.026 75%, 1.022 78%, 1.019 80%, 1.015 82%, 1.012 85%, 1.009 88%, 1.007 90%, 1.005 92%, 1.003 95%, 1.002 98%, 1)';
+  /* Opening the panel: as quick as the liquid spring (80% open at 120 ms,
+     peak at 236 ms) but only about 5% overshoot; done in 0.48 s. */
+  const SPRING_OPEN = 'linear(0, 0.022 2%, 0.081 5%, 0.162 8%, 0.258 10%, 0.359 12%, 0.461 15%, 0.558 18%, 0.648 20%, 0.729 22%, 0.800 25%, 0.860 28%, 0.910 30%, 0.951 32%, 0.982 35%, 1.006 38%, 1.024 40%, 1.035 42%, 1.042 45%, 1.045 48%, 1.046 50%, 1.044 52%, 1.041 55%, 1.037 57%, 1.033 60%, 1.028 62%, 1.023 65%, 1.019 68%, 1.015 70%, 1.011 72%, 1.008 75%, 1.006 78%, 1.004 80%, 1.002 82%, 1.000 85%, 0.999 88%, 0.999 90%, 0.998 92%, 0.998 95%, 0.998 98%, 1)';
   /* Switching between the writing box and the notes list: about 1.5%. */
   const SPRING_SECTION = 'linear(0, 0.024 2%, 0.085 5%, 0.169 8%, 0.265 10%, 0.364 12%, 0.461 15%, 0.552 18%, 0.635 20%, 0.709 22%, 0.773 25%, 0.827 28%, 0.873 30%, 0.910 32%, 0.939 35%, 0.962 38%, 0.980 40%, 0.993 42%, 1.002 45%, 1.008 48%, 1.012 50%, 1.014 52%, 1.015 55%, 1.015 57%, 1.014 60%, 1.013 62%, 1.012 65%, 1.010 68%, 1.009 70%, 1.007 72%, 1.006 75%, 1.005 78%, 1.004 80%, 1.003 82%, 1.002 85%, 1.002 88%, 1.001 90%, 1.001 92%, 1.000 95%, 1.000 98%, 1)';
   const SPRING_LIQUID_FALLBACK = 'cubic-bezier(.34, 1.56, .64, 1)';
   const SPRING_OPEN_FALLBACK = 'cubic-bezier(.3, 1.25, .5, 1)';
   const EASE_CLOSE = 'cubic-bezier(.4, 0, .2, 1)';
-  const OPEN_S = 0.62;
+  const OPEN_S = 0.48;
+  const DROP_S = 0.62;
   const CLOSE_S = 0.28;
   const LAG_S = 0.04;
   const BLOB = 76;
@@ -118,8 +120,9 @@
       return { x: 'left ' + c, y: 'top ' + c, w: 'width ' + c, h: 'height ' + c };
     }
     const spring = kind === 'drop' ? sp.liquid : sp.open;
-    const lead = OPEN_S + 's ' + spring;
-    const lag = OPEN_S + 's ' + spring + ' ' + LAG_S + 's';
+    const dur = kind === 'drop' ? DROP_S : OPEN_S;
+    const lead = dur + 's ' + spring;
+    const lag = dur + 's ' + spring + ' ' + LAG_S + 's';
     const xs = isVertical(edge) ? lead : lag;
     const ys = isVertical(edge) ? lag : lead;
     return { x: 'left ' + xs, y: 'top ' + ys, w: 'width ' + xs, h: 'height ' + ys };
