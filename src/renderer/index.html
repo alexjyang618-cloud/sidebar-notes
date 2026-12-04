@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'">
+<meta name="color-scheme" content="dark">
+<title>Sidebar Notes</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-finish="black">
+<div id="stage" class="stage">
+  <div id="glow" class="glow"></div>
+  <div id="ghost" class="ghost"></div>
+  <div id="ring-1" class="ring"></div>
+  <div id="ring-2" class="ring"></div>
+  <div id="ring-3" class="ring"></div>
+  <div id="catch" class="catch" data-hit></div>
+  <div id="pill" class="pill" aria-hidden="true">
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    Drop to save
+  </div>
+  <div id="ear-a" class="ear"></div>
+  <div id="ear-b" class="ear"></div>
+
+  <div id="notch" class="notch" data-hit>
+    <div class="sheen"></div>
+    <div id="cap" class="cap"></div>
+    <div id="plus" class="plus">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </div>
+
+    <div id="panel" class="panel" aria-hidden="true">
+      <section id="compose" class="card compose">
+        <div class="compose-head">
+          <h1 id="compose-title" class="compose-title">New note</h1>
+          <div class="status"><span id="status-dot" class="dot"></span><span id="status-text">Autosave on</span></div>
+          <button id="grip" class="icon-btn grip" type="button" data-grip aria-label="Hold to move the notch" title="Hold to move">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>
+          </button>
+        </div>
+        <textarea id="draft" class="draft" rows="3" placeholder="Type an idea…" aria-label="Note text"></textarea>
+        <div class="compose-foot">
+          <span class="hint">Autosaves · Enter for a new note</span>
+          <button id="new-btn" class="new-btn" type="button">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            New
+          </button>
+        </div>
+      </section>
+
+      <button id="new-slim" class="card new-slim" type="button" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        New note
+      </button>
+
+      <section class="card list">
+        <div class="list-head">
+          <span id="list-title" class="list-title">All notes</span>
+          <span class="list-count"><b id="list-count">0</b> <span id="list-count-label">notes</span></span>
+        </div>
+        <div id="list" class="list-scroll"></div>
+        <div id="toast" class="toast" role="status" hidden>
+          <div class="toast-row">
+            <span id="toast-icon" class="toast-icon"></span>
+            <span id="toast-text" class="toast-text"></span>
+            <button id="undo-btn" class="undo-btn" type="button" hidden>Undo</button>
+          </div>
+          <div id="toast-track" class="toast-track"><div id="toast-bar" class="toast-bar"></div></div>
+        </div>
+      </section>
+
+      <div class="bottom">
+        <div class="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="query" type="text" placeholder="Search notes" aria-label="Search notes" spellcheck="false" autocomplete="off">
+          <button id="clear-query" class="clear-query" type="button" aria-label="Clear search" hidden>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <span id="kbd" class="kbd">Ctrl F</span>
+        </div>
+        <button id="lock" class="lock" type="button" aria-pressed="false" aria-label="Keep panel open" title="Keep open">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../shared/model.js"></script>
+<script src="../shared/motion.js"></script>
+<script src="panel.js"></script>
+<script src="notch.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

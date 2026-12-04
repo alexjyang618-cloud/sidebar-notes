@@ -1,0 +1,6 @@
+node_modules/
+dist/
+out/
+test/ui/output/
+*.log
+.DS_Store

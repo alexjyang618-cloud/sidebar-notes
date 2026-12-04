@@ -1,0 +1,73 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const M = require('../../src/shared/motion');
+
+const W = 1920;
+const H = 1032;
+
+test('closed notch is 12 px deep, 96 px long and flush to each edge', () => {
+  const right = M.geomFor(W, H, 'right', 500, 'closed');
+  assert.deepEqual([right.x, right.w, right.h], [W - 12, 12, 96]);
+  assert.equal(right.y, 500 - 48);
+  const left = M.geomFor(W, H, 'left', 500, 'closed');
+  assert.equal(left.x, 0);
+  const top = M.geomFor(W, H, 'top', 900, 'closed');
+  assert.deepEqual([top.y, top.w, top.h], [0, 96, 12]);
+  const bottom = M.geomFor(W, H, 'bottom', 900, 'closed');
+  assert.equal(bottom.y + bottom.h, H);
+});
+
+test('open panel stays on screen near a corner', () => {
+  const g = M.geomFor(W, H, 'right', 5, 'open');
+  assert.equal(g.w, 340);
+  assert.equal(g.h, 540);
+  assert.ok(g.y >= M.MARGIN);
+  const low = M.geomFor(W, H, 'right', H, 'open');
+  assert.ok(low.y + low.h <= H - M.MARGIN);
+});
+
+test('ears sit at both ends of the notch, on the screen edge', () => {
+  const g = M.geomFor(W, H, 'right', 500, 'closed');
+  const [a, b] = M.earsFor(W, H, 'right', g);
+  assert.deepEqual([a.x, a.y, a.e], [W - 6, g.y - 6, 6]);
+  assert.deepEqual([b.x, b.y], [W - 6, g.y + g.h]);
+  const gt = M.geomFor(W, H, 'top', 900, 'closed');
+  const [c, d] = M.earsFor(W, H, 'top', gt);
+  assert.deepEqual([c.x, c.y, d.x, d.y], [gt.x - 6, 0, gt.x + gt.w, 0]);
+});
+
+test('nearest edge after a drop', () => {
+  assert.deepEqual(M.nearestEdge(W, H, 1800, 400), { edge: 'right', pos: 400 });
+  assert.deepEqual(M.nearestEdge(W, H, 30, 600), { edge: 'left', pos: 600 });
+  assert.deepEqual(M.nearestEdge(W, H, 960, 20), { edge: 'top', pos: 960 });
+  assert.deepEqual(M.nearestEdge(W, H, 960, 1000), { edge: 'bottom', pos: 960 });
+});
+
+test('docked window is a strip along the edge; stage anchor matches it', () => {
+  const wa = { x: 0, y: 0, width: W, height: H };
+  assert.deepEqual(M.dockedBounds(wa, 'right'), { x: W - 400, y: 0, width: 400, height: H });
+  assert.deepEqual(M.dockedBounds(wa, 'left'), { x: 0, y: 0, width: 400, height: H });
+  assert.deepEqual(M.dockedBounds(wa, 'top'), { x: 0, y: 0, width: W, height: 640 });
+  assert.deepEqual(M.dockedBounds(wa, 'bottom'), { x: 0, y: H - 640, width: W, height: 640 });
+  /* Second monitor to the right, with a top taskbar. */
+  const wa2 = { x: 1920, y: 40, width: 1280, height: 984 };
+  assert.deepEqual(M.dockedBounds(wa2, 'right'), { x: 1920 + 1280 - 400, y: 40, width: 400, height: 984 });
+  /* Corner shared by the docked strip and the full work area. */
+  assert.deepEqual(M.anchorFor('right'), { x: 'right', y: 'top' });
+  assert.deepEqual(M.anchorFor('bottom'), { x: 'left', y: 'bottom' });
+});
+
+test('the open panel plus overshoot fits inside the docked strip', () => {
+  const overshoot = 1.13;
+  assert.ok(M.PANEL.w * overshoot + M.PANEL.e < M.depthFor('right'));
+  assert.ok(M.PANEL.h * overshoot + M.PANEL.e < M.depthFor('top'));
+});
+
+test('transitions: spring when opening, ease when closing, none when snapping', () => {
+  const open = M.transitions('open', 'right', M.SPRING_LINEAR);
+  assert.match(open.w, /^width 0\.62s linear\(/);
+  assert.match(open.h, /linear\(.*\) 0\.04s$/);
+  const close = M.transitions('close', 'right', M.SPRING_LINEAR);
+  assert.match(close.w, /cubic-bezier\(\.4, 0, \.2, 1\)/);
+  assert.equal(M.transitions('snap', 'right', '').w, 'width 0s');
+});
