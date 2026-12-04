@@ -39,6 +39,8 @@
         default: break;
       }
     });
+    /* Tell the main process we're listening, so a Start-menu launch can open the panel. */
+    bridge.ready();
   }
 
   boot().catch((err) => console.error('Sidebar Notes failed to start', err));

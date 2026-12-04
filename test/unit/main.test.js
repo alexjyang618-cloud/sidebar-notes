@@ -46,6 +46,7 @@ function createFakeElectron(userData, opts) {
     focus() { calls.focus++; this.focused = true; }
     blur() { calls.blur++; this.focused = false; }
     showInactive() { this.visible = true; }
+    isVisible() { return !!this.visible; }
     hide() { this.visible = false; }
   }
 
@@ -157,6 +158,13 @@ test('main process: window, click-through, docking, saving, tray', async () => {
   assert.equal(init.settings.edge, 'right');
   assert.deepEqual(init.notes, []);
 
+  /* Opening from the Start menu opens the panel, once the page is listening. */
+  fake.listeners['renderer:ready'](fake.sender());
+  assert.deepEqual(fake.calls.sent.at(-1).msg, { type: 'open', focus: true });
+  assert.equal(fake.calls.focus, 1);
+  fake.listeners['renderer:ready'](fake.sender());
+  assert.equal(fake.calls.focus, 1, 'only once per launch');
+
   /* Unknown senders are refused. */
   assert.throws(() => fake.handlers.init({ sender: {} }), /Unexpected sender/);
 
@@ -216,14 +224,14 @@ test('main process: window, click-through, docking, saving, tray', async () => {
 
   /* Opening from the tray focuses; closing gives focus back. */
   fake.calls.tray.emit('click');
-  assert.equal(fake.calls.focus, 1);
+  assert.equal(fake.calls.focus, 2);
   assert.deepEqual(fake.calls.sent.at(-1).msg, { type: 'open', focus: true });
   fake.listeners['panel:opened'](fake.sender());
   fake.listeners['panel:closed'](fake.sender(), { blur: true });
   assert.equal(fake.calls.blur, 1);
   /* A tray click right after a close doesn't reopen it. */
   fake.calls.tray.emit('click');
-  assert.equal(fake.calls.focus, 1);
+  assert.equal(fake.calls.focus, 2);
 
   /* Copy goes through the main-process clipboard. */
   fake.listeners.clipboard(fake.sender(), 'copied text');
@@ -244,4 +252,20 @@ test('main process: window, click-through, docking, saving, tray', async () => {
   fake.listeners.flushed(fake.sender());
   await tick();
   assert.equal(fake.calls.quit, 1);
+});
+
+test('main process: a launch at login only shows the notch', async () => {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'sidebar-login-'));
+  const fake = createFakeElectron(userData);
+  process.argv.push('--startup');
+  try {
+    loadMain(fake);
+  } finally {
+    process.argv.splice(process.argv.indexOf('--startup'), 1);
+  }
+  fake.ready();
+  await tick();
+  fake.listeners['renderer:ready'](fake.sender());
+  assert.equal(fake.calls.focus, 0);
+  assert.equal(fake.calls.sent.filter((s) => s.msg.type === 'open').length, 0);
 });

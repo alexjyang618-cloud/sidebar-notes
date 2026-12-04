@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('notesBridge', {
   panelOpened: () => ipcRenderer.send('panel:opened'),
   panelClosed: (opts) => ipcRenderer.send('panel:closed', { blur: !!(opts && opts.blur) }),
   flushed: () => ipcRenderer.send('flushed'),
+  ready: () => ipcRenderer.send('renderer:ready'),
   onEvent: (callback) => {
     ipcRenderer.on('evt', (_event, message) => callback(message));
   }

@@ -29,7 +29,25 @@ A small black notch on the edge of your screen. Hover it and it springs open int
   - quit
 - **Hotkey.** Alt+Shift+N opens or closes the panel from anywhere. If another app already uses it, the app falls back to Ctrl+Alt+Shift+N. The tray menu shows which one is active.
 
-## Run it
+## Install it (so it shows up in Start menu search)
+
+Build the installer on Windows, then run it:
+
+```bash
+npm install
+```
+
+```bash
+npm run dist
+```
+
+This writes `dist/Sidebar Notes-Setup-0.1.0.exe` (plus a portable `.exe`). Running the setup file installs the app for your user and adds **Sidebar Notes** to the Start menu, so you can search for it. Opening it from there opens the notes panel. If it's already running, it just opens the panel.
+
+- The installer isn't code-signed, so Windows SmartScreen may warn the first time: choose **More info → Run anyway**.
+- If `npm run dist` fails with "Cannot create symbolic link: A required privilege is not held by the client", turn on Developer Mode (Settings → System → For developers) or run the terminal as administrator, then try again.
+- Once installed, "Launch at startup" in the tray menu starts the app at login. It only shows the notch then, without opening the panel.
+
+## Run it without installing
 
 ```bash
 npm install
@@ -39,13 +57,7 @@ npm install
 npm start
 ```
 
-## Build a Windows installer
-
-```bash
-npm run dist
-```
-
-This writes an installer and a portable `.exe` to `dist/`. Build on Windows for best results.
+This is handy while changing the code, but Windows doesn't list it in the Start menu this way.
 
 ## Where notes are kept
 

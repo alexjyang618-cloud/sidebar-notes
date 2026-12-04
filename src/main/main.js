@@ -25,6 +25,9 @@ const IS_WIN = process.platform === 'win32';
 const IS_MAC = process.platform === 'darwin';
 const CAN_CLICK_THROUGH = IS_WIN || IS_MAC;
 const HIDE_MS = 60 * 60 * 1000;
+/* Windows starts the app at login with this flag; only then does it stay closed. */
+const STARTUP_FLAG = '--startup';
+const LAUNCHED_AT_LOGIN = process.argv.includes(STARTUP_FLAG);
 const FLUSH_TIMEOUT_MS = 1500;
 const TRAY_REOPEN_GUARD_MS = 400;
 const FALLBACK_HOTKEYS = ['Alt+Shift+N', 'Ctrl+Alt+Shift+N'];
@@ -48,6 +51,7 @@ let lastMenuCount = -1;
 let quitting = false;
 let readyToQuit = false;
 let flushWaiters = [];
+let launchHandled = false;
 
 /* ---------- Displays and window bounds ---------- */
 
@@ -215,8 +219,8 @@ function setFinish(finish) {
 }
 
 function loginItemOptions() {
-  if (app.isPackaged) return {};
-  return { path: process.execPath, args: [path.resolve(app.getAppPath())] };
+  if (app.isPackaged) return { args: [STARTUP_FLAG] };
+  return { path: process.execPath, args: [path.resolve(app.getAppPath()), STARTUP_FLAG] };
 }
 
 function loginItemsSupported() {
@@ -440,6 +444,18 @@ function registerIpc() {
     panelOpen = false;
     lastPanelClose = Date.now();
     if (payload && payload.blur && win.isFocused()) win.blur();
+  });
+
+  /*
+   * Opening the app from the Start menu (or a shortcut) opens the panel,
+   * just like the tray icon. A launch at login only shows the notch.
+   */
+  ipcMain.on('renderer:ready', (event) => {
+    if (!fromApp(event) || launchHandled) return;
+    launchHandled = true;
+    if (LAUNCHED_AT_LOGIN) return;
+    if (!win.isVisible() && !isHidden()) win.showInactive();
+    openPanel(true);
   });
 
   ipcMain.on('flushed', (event) => {
