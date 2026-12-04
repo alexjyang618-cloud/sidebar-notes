@@ -93,8 +93,16 @@
     return [{ x: g.x - e, y: H - e, e, at: '0 0' }, { x: g.x + g.w, y: H - e, e, at: '100% 0' }];
   }
 
-  function earBackground(at, color) {
-    return 'radial-gradient(circle farthest-side at ' + at + ', transparent calc(100% - 0.6px), ' + color + ' 100%)';
+  /*
+   * Fill for an ear: transparent inside the curve, the shell colour outside
+   * it. With an outline colour, a 1 px ring runs along the curve so the
+   * notch's outline continues smoothly into the screen edge.
+   */
+  function earBackground(at, color, outline) {
+    const head = 'radial-gradient(circle farthest-side at ' + at + ', ';
+    if (!outline) return head + 'transparent calc(100% - 0.6px), ' + color + ' 100%)';
+    return head + 'transparent calc(100% - 1.6px), ' + outline + ' calc(100% - 1px), ' +
+      outline + ' calc(100% - 0.5px), ' + color + ' 100%)';
   }
 
   function nearestEdge(W, H, x, y) {

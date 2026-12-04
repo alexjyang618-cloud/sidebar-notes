@@ -142,7 +142,7 @@ window.SNNotch = (function () {
     [el['ear-a'], el['ear-b']].forEach((ear, i) => {
       const e = ears[i];
       place(ear, e.x, e.y, e.e, e.e);
-      ear.style.background = M.earBackground(e.at, 'var(--shell)');
+      ear.style.background = M.earBackground(e.at, 'var(--shell)', 'var(--outline)');
       ear.style.opacity = S.drag ? '0' : '1';
       ear.style.transition = [t.x, t.y, 'width .3s ease', 'height .3s ease', 'opacity .2s ease ' + delay].join(', ');
     });

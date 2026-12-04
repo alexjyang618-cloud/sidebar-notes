@@ -107,3 +107,10 @@ test('springs: opening overshoots about 5%, sections about 1.5%, the blob about 
     assert.match(easing, /^linear\(0, .*, 1\)$/);
   }
 });
+
+test('ears can carry a 1 px outline ring along their curve', () => {
+  const plain = M.earBackground('0 0', '#000');
+  assert.equal(plain, 'radial-gradient(circle farthest-side at 0 0, transparent calc(100% - 0.6px), #000 100%)');
+  const ringed = M.earBackground('0 100%', '#000', '#444');
+  assert.match(ringed, /transparent calc\(100% - 1\.6px\), #444 calc\(100% - 1px\), #444 calc\(100% - 0\.5px\), #000 100%\)$/);
+});

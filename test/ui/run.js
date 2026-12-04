@@ -47,6 +47,10 @@ async function main() {
     assert.equal(Math.round(b.width), 12);
     assert.equal(Math.round(b.height), 96);
     assert.equal(Math.round(b.x + b.width), W);
+    const outline = await page.evaluate(() => getComputedStyle(document.getElementById('notch')).boxShadow);
+    assert.match(outline, /rgb\(71, 71, 74\) 0px 0px 0px 1px/, 'slight gray outline');
+    const ear = await page.evaluate(() => getComputedStyle(document.getElementById('ear-a')).backgroundImage);
+    assert.match(ear, /rgb\(71, 71, 74\)/, 'the ears carry the outline');
     await shot('01-resting');
   });
 

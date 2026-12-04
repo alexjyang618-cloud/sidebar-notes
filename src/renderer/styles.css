@@ -12,6 +12,7 @@
   --green: #30d158;
   --yellow: #ffd60a;
   --bar-hot: #262628;
+  --outline: #47474a;
   --ripple: rgba(255, 255, 255, .35);
   /* Switching between the writing box and the list: about 1.5% overshoot. */
   --spring-section: linear(0, 0.024 2%, 0.085 5%, 0.169 8%, 0.265 10%, 0.364 12%, 0.461 15%, 0.552 18%, 0.635 20%, 0.709 22%, 0.773 25%, 0.827 28%, 0.873 30%, 0.910 32%, 0.939 35%, 0.962 38%, 0.980 40%, 0.993 42%, 1.002 45%, 1.008 48%, 1.012 50%, 1.014 52%, 1.015 55%, 1.015 57%, 1.014 60%, 1.013 62%, 1.012 65%, 1.010 68%, 1.009 70%, 1.007 72%, 1.006 75%, 1.005 78%, 1.004 80%, 1.003 82%, 1.002 85%, 1.002 88%, 1.001 90%, 1.001 92%, 1.000 95%, 1.000 98%, 1);
@@ -25,6 +26,7 @@ body[data-finish="bezel"] {
   --ring: #3a3a3a;
   --toast: #222222;
   --bar-hot: #161616;
+  --outline: #9a9a9e;
   --ripple: rgba(208, 208, 208, .6);
 }
 
@@ -60,17 +62,20 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
   z-index: 3;
   overflow: hidden;
   background: var(--shell);
+  /* A slight gray outline; the ears carry it on into the screen edge. */
+  box-shadow: 0 0 0 1px var(--outline);
   cursor: pointer;
 }
 .notch.is-open { cursor: default; }
-.notch.is-drop-hot { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .22); }
+.notch.is-drop-hot { box-shadow: 0 0 0 1px var(--outline), inset 0 0 0 1.5px rgba(255, 255, 255, .22); }
 .notch.is-drag {
   cursor: grabbing;
   animation: sn-wob 3s ease-in-out infinite;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .1);
+  box-shadow: 0 0 0 1px var(--outline), 0 18px 40px rgba(0, 0, 0, .5);
 }
 
-.ear { position: absolute; z-index: 3; pointer-events: none; }
+/* Above the notch, so they cover its outline where the two join. */
+.ear { position: absolute; z-index: 4; pointer-events: none; }
 
 .sheen {
   position: absolute; left: 20%; top: 14%; width: 32%; height: 16%;
