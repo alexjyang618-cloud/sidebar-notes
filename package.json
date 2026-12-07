@@ -40,13 +40,17 @@
       "runAfterFinish": true,
       "shortcutName": "Sidebar Notes",
       "uninstallDisplayName": "Sidebar Notes",
-      "artifactName": "${productName}-Setup-${version}.${ext}"
+      "artifactName": "Sidebar-Notes-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "${productName}-${version}-portable.${ext}"
+      "artifactName": "Sidebar-Notes-${version}-portable.${ext}"
     }
   },
   "allowScripts": {
     "electron-winstaller": false
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alexjyang618-cloud/sidebar-notes.git"
   }
 }

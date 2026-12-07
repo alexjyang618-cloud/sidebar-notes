@@ -2,6 +2,15 @@
 
 A small black notch on the edge of your screen. Hover it and it springs open into a notes panel, so you can write an idea down before it disappears. Built with Electron for Windows.
 
+## Download
+
+Get the latest version from the [Releases page](https://github.com/alexjyang618-cloud/sidebar-notes/releases/latest) (Windows 10 and 11, 64-bit):
+
+- **`Sidebar-Notes-…-portable.exe`**: just the app. Download it and double-click to run; nothing is installed.
+- **`Sidebar-Notes-Setup-….exe`**: installs it and adds it to the Start menu, so you can search for "Sidebar Notes".
+
+The app isn't code-signed yet, so Windows SmartScreen may warn the first time: choose **More info → Run anyway**.
+
 ## What it does
 
 - **Notch on any edge.** A flat 12 × 96 px notch sits flush against the screen edge, always on top. Hover it and it opens with a soft spring: about 5% overshoot, settling in 0.6 s. Move away and it closes in 0.28 s.
@@ -29,9 +38,9 @@ A small black notch on the edge of your screen. Hover it and it springs open int
   - quit
 - **Hotkey.** Alt+Shift+N opens or closes the panel from anywhere. If another app already uses it, the app falls back to Ctrl+Alt+Shift+N. The tray menu shows which one is active.
 
-## Install it (so it shows up in Start menu search)
+## Build the installer yourself
 
-Build the installer on Windows, then run it:
+On Windows:
 
 ```bash
 npm install
@@ -41,9 +50,8 @@ npm install
 npm run dist
 ```
 
-This writes `dist/Sidebar Notes-Setup-0.1.0.exe` (plus a portable `.exe`). Running the setup file installs the app for your user and adds **Sidebar Notes** to the Start menu, so you can search for it. Opening it from there opens the notes panel. If it's already running, it just opens the panel.
+This writes `dist/Sidebar-Notes-Setup-0.1.0.exe` and `dist/Sidebar-Notes-0.1.0-portable.exe`. Running the setup file installs the app for your user and adds **Sidebar Notes** to the Start menu, so you can search for it. Opening it from there opens the notes panel. If it's already running, it just opens the panel.
 
-- The installer isn't code-signed, so Windows SmartScreen may warn the first time: choose **More info → Run anyway**.
 - If `npm run dist` fails with "Cannot create symbolic link: A required privilege is not held by the client", turn on Developer Mode (Settings → System → For developers) or run the terminal as administrator, then try again.
 - Once installed, "Launch at startup" in the tray menu starts the app at login. It only shows the notch then, without opening the panel.
 
@@ -58,6 +66,23 @@ npm start
 ```
 
 This is handy while changing the code, but Windows doesn't list it in the Start menu this way.
+
+## Publishing a release
+
+Releases are built by GitHub Actions on a Windows machine (`.github/workflows/release.yml`). To publish one:
+
+1. Set the new `"version"` in `package.json` and commit it.
+2. Push a matching tag:
+
+```bash
+git tag v0.1.0
+```
+
+```bash
+git push origin v0.1.0
+```
+
+The workflow runs the tests, builds both `.exe` files and attaches them to a new release, using the notes in `.github/release-notes.md`. Running the workflow by hand from the Actions tab builds without publishing.
 
 ## Where notes are kept
 
