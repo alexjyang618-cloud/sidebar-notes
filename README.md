@@ -71,18 +71,10 @@ This is handy while changing the code, but Windows doesn't list it in the Start 
 
 Releases are built by GitHub Actions on a Windows machine (`.github/workflows/release.yml`). To publish one:
 
-1. Set the new `"version"` in `package.json` and commit it.
-2. Push a matching tag:
+1. Set the new `"version"` in `package.json` (for example `0.2.0`) and commit it.
+2. On GitHub, open **Releases → Draft a new release**, create a matching tag (`v0.2.0`) and publish it.
 
-```bash
-git tag v0.1.0
-```
-
-```bash
-git push origin v0.1.0
-```
-
-The workflow runs the tests, builds both `.exe` files and attaches them to a new release, using the notes in `.github/release-notes.md`. Running the workflow by hand from the Actions tab builds without publishing.
+The workflow then runs the tests, builds both `.exe` files and attaches them to the release, usually within about five minutes. If you leave the description empty, it fills in the standard notes from `.github/release-notes.md`. Running the workflow by hand from the Actions tab builds without publishing.
 
 ## Where notes are kept
 

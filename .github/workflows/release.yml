@@ -1,13 +1,15 @@
-# Builds the Windows app and publishes it on the Releases page.
+# Builds the Windows app and attaches it to a GitHub release.
 #
-# To release: bump "version" in package.json, commit, then push a matching
-# tag, e.g.  git tag v0.1.0 && git push origin v0.1.0
+# To release: bump "version" in package.json and commit, then publish a
+# release on GitHub (Releases → Draft a new release) with a new tag that
+# matches, e.g. v0.2.0. This workflow builds the portable .exe and the
+# installer and attaches both to that release within a few minutes.
 # Running the workflow by hand (Actions tab) builds without publishing.
 name: Release
 
 on:
-  push:
-    tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -30,13 +32,15 @@ jobs:
       - name: Test
         run: npm test
 
-      - name: Check the tag matches package.json
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Check the release tag matches package.json
+        if: github.event_name == 'release'
         shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           version=$(node -p "require('./package.json').version")
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match package.json version $version"
+          if [ "v$version" != "$TAG" ]; then
+            echo "Release tag $TAG does not match package.json version $version"
             exit 1
           fi
 
@@ -45,15 +49,19 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Attach the .exe files to the release
+        if: github.event_name == 'release'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" \
+          version="${TAG#v}"
+          gh release upload "$TAG" \
             "dist/Sidebar-Notes-${version}-portable.exe" \
             "dist/Sidebar-Notes-Setup-${version}.exe" \
-            --title "Sidebar Notes ${version}" \
-            --notes-file .github/release-notes.md
+            --clobber
+          # Fill in the standard notes if the release was published without any.
+          if [ -z "$(gh release view "$TAG" --json body -q .body)" ]; then
+            gh release edit "$TAG" --notes-file .github/release-notes.md
+          fi
