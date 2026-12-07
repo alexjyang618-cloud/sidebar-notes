@@ -126,6 +126,24 @@ function loadMain(fake) {
 
 const tick = () => new Promise((r) => setTimeout(r, 20));
 
+/* Waits for a condition instead of guessing a delay (disks are slower on CI). */
+async function waitFor(check, ms = 5000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await check()) return true;
+    await new Promise((r) => setTimeout(r, 15));
+  }
+  return false;
+}
+
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    return null;
+  }
+}
+
 test('main process: window, click-through, docking, saving, tray', async () => {
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'sidebar-main-'));
   const fake = createFakeElectron(userData, { taken: ['Alt+Shift+N'] });
@@ -197,7 +215,7 @@ test('main process: window, click-through, docking, saving, tray', async () => {
   fake.listeners.drag(fake.sender(), true);
   fake.listeners['win:mode'](fake.sender(), { mode: 'full', edge: 'top' });
   fake.setCursor({ x: 2500, y: 300 });
-  await new Promise((r) => setTimeout(r, 80));
+  assert.ok(await waitFor(() => fake.calls.bounds.at(-1).x === 1920), 'window follows the cursor to the second monitor');
   fake.listeners.drag(fake.sender(), false);
   assert.deepEqual(fake.calls.bounds.at(-1), { x: 1920, y: 0, width: 1280, height: 984 });
   const wa = fake.calls.sent.filter((s) => s.msg.type === 'workarea').at(-1);
@@ -212,10 +230,10 @@ test('main process: window, click-through, docking, saving, tray', async () => {
   assert.match(fake.calls.tray.tip, /1 note/);
 
   /* Settings were persisted with the new edge. */
-  await tick();
-  const settings = JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8'));
-  assert.equal(settings.edge, 'top');
-  assert.equal(settings.pos, 0.3);
+  assert.ok(await waitFor(() => {
+    const settings = readJson(path.join(userData, 'settings.json'));
+    return settings && settings.edge === 'top' && settings.pos === 0.3;
+  }), 'settings saved with the new edge');
 
   /* Tray menu items. */
   const labels = fake.calls.tray.menu.template.map((i) => i.label || i.type);
@@ -258,8 +276,7 @@ test('main process: window, click-through, docking, saving, tray', async () => {
   assert.equal(quitEvent.prevented, true);
   assert.equal(fake.calls.sent.at(-1).msg.type, 'flush');
   fake.listeners.flushed(fake.sender());
-  await tick();
-  assert.equal(fake.calls.quit, 1);
+  assert.ok(await waitFor(() => fake.calls.quit === 1), 'quits once edits and pending writes are saved');
 });
 
 test('main process: a launch at login only shows the notch', async () => {

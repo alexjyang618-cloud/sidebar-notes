@@ -4,13 +4,20 @@
 # release on GitHub (Releases → Draft a new release) with a new tag that
 # matches, e.g. v0.2.0. This workflow builds the portable .exe and the
 # installer and attaches both to that release within a few minutes.
-# Running the workflow by hand (Actions tab) builds without publishing.
+# Running it by hand (Actions tab → Release → Run workflow) builds the
+# selected branch; give it an existing release's tag to attach the build
+# to that release, or leave the tag empty to just build.
 name: Release
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Attach the build to this existing release (for example v0.1.0). Leave empty to only build.
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -18,6 +25,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v5
 
@@ -33,10 +42,8 @@ jobs:
         run: npm test
 
       - name: Check the release tag matches package.json
-        if: github.event_name == 'release'
+        if: env.TAG != ''
         shell: bash
-        env:
-          TAG: ${{ github.event.release.tag_name }}
         run: |
           version=$(node -p "require('./package.json').version")
           if [ "v$version" != "$TAG" ]; then
@@ -50,11 +57,10 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
       - name: Attach the .exe files to the release
-        if: github.event_name == 'release'
+        if: env.TAG != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
         run: |
           version="${TAG#v}"
           gh release upload "$TAG" \

@@ -74,7 +74,7 @@ Releases are built by GitHub Actions on a Windows machine (`.github/workflows/re
 1. Set the new `"version"` in `package.json` (for example `0.2.0`) and commit it.
 2. On GitHub, open **Releases → Draft a new release**, create a matching tag (`v0.2.0`) and publish it.
 
-The workflow then runs the tests, builds both `.exe` files and attaches them to the release, usually within about five minutes. If you leave the description empty, it fills in the standard notes from `.github/release-notes.md`. Running the workflow by hand from the Actions tab builds without publishing.
+The workflow then runs the tests, builds both `.exe` files and attaches them to the release, usually within about five minutes. If you leave the description empty, it fills in the standard notes from `.github/release-notes.md`. You can also run it by hand (Actions → Release → Run workflow): give it an existing release's tag to rebuild and re-attach that release's files, or leave the tag empty to just check that it builds.
 
 ## Where notes are kept
 
